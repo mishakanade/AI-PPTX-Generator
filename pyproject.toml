@@ -3,8 +3,9 @@
 
 [project]
 name = "ai-pptx-generator"
-version = "0.1.0"
+version = "0.2.0"
 description = "Turns a topic or a document into an editable PowerPoint presentation, with the AI of your choice"
+license = "MIT"
 readme = "README.md"
 requires-python = ">=3.11"
 

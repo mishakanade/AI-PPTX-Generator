@@ -12,7 +12,7 @@ The project is in alpha and is built solo, so expect changes.
 
 *Slides of the built-in example deck in several styles and colour themes, as the app draws them.*
 
-![The app: AI provider and keys on the left, design choices on the right](docs/images/interface.png)
+![The app: the form on the left; a finished presentation with its downloads and tabs on the right](docs/images/interface.png)
 
 ## What it does
 
@@ -299,3 +299,9 @@ to it (`--pptx` also draws them).
 Subclass `Style` in `generator/design/styles.py`, override what should look different
 (fonts, `frame`, `card`, `cover`, decorations) and add it to `STYLES`. It appears in the
 app automatically, and the tests check it like the others.
+
+## License
+
+MIT: you may use, change and share this code freely, also commercially, as long as the
+copyright notice stays with it. See [LICENSE](LICENSE). What changed in each version is
+in [CHANGELOG.md](CHANGELOG.md).

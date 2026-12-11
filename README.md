@@ -12,7 +12,7 @@ The project is in alpha and is built solo, so expect changes.
 
 *Slides of the built-in example deck in several styles and colour themes, as the app draws them.*
 
-![The app: AI provider and keys on the left, design choices on the right](docs/images/interface.png)
+![The app: the form on the left; a finished presentation with its downloads and tabs on the right](docs/images/interface.png)
 
 ## What it does
 
@@ -219,6 +219,7 @@ tools/
   build_font_metrics.py      regenerates font_metrics.json
   readme_images.py           makes docs/images/slides.jpg, the example slides above
   evaluate.py                compares the app with a plain "make a presentation" request
+  ui_demo.py                 the app with a pretend AI, to look at every screen without keys
 .streamlit/config.toml       look of the interface
 packages.txt                 system programs Streamlit Cloud installs (LibreOffice, fonts)
 Dockerfile                   the app in a container, LibreOffice included
@@ -261,6 +262,13 @@ in a job of its own; elsewhere it is skipped. The same test measures the contras
 line of text against the real pixels behind it (the slide drawn once more without text), with
 the hardest photos: plain white and plain black.
 
+To click through the whole interface without API keys (a pretend AI answers with the
+example presentation, nothing is sent anywhere):
+
+```bash
+python -m streamlit run tools/ui_demo.py
+```
+
 To look at the designs without API keys, save the example deck in every style:
 
 ```bash
@@ -291,3 +299,9 @@ to it (`--pptx` also draws them).
 Subclass `Style` in `generator/design/styles.py`, override what should look different
 (fonts, `frame`, `card`, `cover`, decorations) and add it to `STYLES`. It appears in the
 app automatically, and the tests check it like the others.
+
+## License
+
+MIT: you may use, change and share this code freely, also commercially, as long as the
+copyright notice stays with it. See [LICENSE](LICENSE). What changed in each version is
+in [CHANGELOG.md](CHANGELOG.md).

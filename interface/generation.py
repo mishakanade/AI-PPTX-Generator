@@ -7,15 +7,49 @@ import streamlit as st
 
 import ui_text
 from generator.content import llm
+from generator.content.data import DataError, bind_data_charts, chart_options, describe_for_prompt, read_tables
 from generator.content.documents import DocumentReadError, extract_text_from_file
-from generator.content.prompt import MAX_DOC_CHARS, build_outline_prompt, build_prompt
+from generator.content.prompt import MAX_DOC_CHARS, build_outline_prompt, build_prompt, build_review_prompt
+from generator.content.quality import check_deck, describe_for_model
 from generator.content.schema import SLIDE_TYPE_GUIDE, ContentError, Outline, OutlineSlide, parse_deck, parse_outline
+from generator.content.storytelling import DEFAULT_GOAL
 from generator.images import unsplash
-from interface.common import current_language, forget_presentation, safe_file_name, tr
+from interface.common import current_language, forget_presentation, safe_file_name, show_error, tr
+
+
+def bind(deck):
+    """Put the user's real numbers into every chart slide that names a prepared chart.
+
+    Done last, right before a deck is kept, so that whatever the model did to the numbers
+    on the way (writing, the editor's pass, a fix), the charts show the user's data.
+    """
+    data = st.session_state.get("data")
+    return bind_data_charts(deck, data["options"]) if data else bind_data_charts(deck, [])
+
+
+def data_text():
+    data = st.session_state.get("data")
+    return data["text"] if data else None
+
+
+def load_data(form):
+    """Read the uploaded table, prepare the chart menu and keep both in the session."""
+    st.session_state.pop("data", None)
+    if not form.data_file:
+        return
+    try:
+        tables = read_tables(form.data_file.name, form.data_file.getvalue())
+    except DataError as e:
+        st.warning(tr("data_error", reason=e))
+        return
+    options = chart_options(tables)
+    st.session_state["data"] = {"text": describe_for_prompt(tables, options), "options": options}
+    st.info(tr("data_loaded", tables=len(tables), charts=len(options)))
 
 
 def store_deck(deck, topic, settings, conn):
     """Keep a freshly written deck and its photos in the session; the file is drawn later."""
+    deck = bind(deck)
     photos, photo_warnings = unsplash.fetch_photos(unsplash.keywords_for(deck), client_id=conn.unsplash_key)
     st.session_state["deck"] = deck
     st.session_state["photos"] = photos
@@ -25,46 +59,111 @@ def store_deck(deck, topic, settings, conn):
     st.session_state["edit_version"] = st.session_state.get("edit_version", 0) + 1
 
 
+def brief(settings):
+    """Purpose, audience and talk length from the settings (older projects may not have them)."""
+    return {"goal": settings.get("goal") or DEFAULT_GOAL, "audience": settings.get("audience") or ""}
+
+
+def review(deck, settings, conn):
+    """The editor's pass: fix what the automatic check found. Returns the better version."""
+    deck = bind(deck)          # the check and the editor see the real chart numbers
+    issues = check_deck(deck, settings["text_amount"], settings["speaker_notes"])
+    if not issues:
+        return deck
+    prompt = build_review_prompt(deck, describe_for_model(issues), settings["tone"], settings["text_amount"],
+                                 settings["speaker_notes"], **brief(settings))
+    return llm.review_deck(deck, prompt, settings["text_amount"], settings["speaker_notes"],
+                           api_key=conn.ai_key, provider=conn.provider, model=conn.ai_model)
+
+
 def write_deck(prompt, num_slides, topic, settings, conn):
     """Ask the AI API for the slides and store them, with a status box. Returns True on success."""
     with st.status(tr("status_writing", provider=conn.name), expanded=False) as status:
         try:
             deck = llm.generate_deck(prompt, max_slides=num_slides, api_key=conn.ai_key,
                                      provider=conn.provider, model=conn.ai_model)
+            if settings.get("auto_review"):
+                status.update(label=tr("status_reviewing", provider=conn.name))
+                deck = review(deck, settings, conn)
             status.update(label=tr("status_photos"))
             store_deck(deck, topic, settings, conn)
             status.update(label=tr("status_done"), state="complete")
             return True
         except Exception as e:
             status.update(label=tr("status_failed"), state="error")
-            st.error(tr("error", error=e))
+            show_error(e, conn)
             return False
+
+
+def read_long_document(doc_text, topic, conn):
+    """A document too long for one request is read part by part; the presentation is then
+    written from the digest of all parts instead of from the first pages only."""
+    with st.status(tr("status_digest", number=1, total="…"), expanded=False) as status:
+        try:
+            digest, used, total = llm.digest_document(
+                doc_text, topic, api_key=conn.ai_key, provider=conn.provider, model=conn.ai_model,
+                progress=lambda number, count: status.update(label=tr("status_digest", number=number, total=count)),
+            )
+        except Exception as e:
+            status.update(label=tr("status_failed"), state="error")
+            show_error(e, conn)
+            return None
+        status.update(label=tr("status_done"), state="complete")
+    st.info(tr("doc_digested", parts=used) if used == total else tr("doc_digested_partly", parts=used, total=total))
+    return digest
+
+
+# After "Generate" the answer (a warning, the progress, the result) appears below the design
+# section, often out of sight. This scrolls to it; and on a phone, where the sidebar lies over
+# the page, it first closes the sidebar. On a computer, where the sidebar sits beside the page,
+# the sidebar stays as it is.
+SHOW_THE_ANSWER = """<script>
+const root = window.parent.document.querySelector('[data-testid="stSidebar"]') ? window.parent.document : document;
+const sidebar = root.querySelector('[data-testid="stSidebar"]');
+if (sidebar && sidebar.getBoundingClientRect().width > window.innerWidth * 0.6) {
+  root.querySelector('[data-testid="stSidebarCollapseButton"] button')?.click();
+}
+setTimeout(() => {
+  const answer = root.querySelector('.st-key-answer');
+  if (answer) {
+    answer.style.scrollMarginTop = '80px';         // room for Streamlit's bar at the top
+    answer.scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+}, 400);
+</script>"""
 
 
 def handle_submit(form, conn):
     """Runs once when the content form is submitted."""
+    with st.container(key="answer"):              # the place SHOW_THE_ANSWER scrolls to
+        st.html(SHOW_THE_ANSWER, unsafe_allow_javascript=True)
     doc_text = ""
     try:
         doc_text = extract_text_from_file(form.uploaded_file)
     except DocumentReadError as e:
         st.warning(tr("doc_ignored", reason=tr(f"doc_{e.reason}", name=e.file_name)))
-    if len(doc_text) > MAX_DOC_CHARS:
-        st.info(tr("doc_long", used=MAX_DOC_CHARS, total=len(doc_text)))
-
     if conn.info and not conn.ai_key:
         st.warning(tr("add_key_first", provider=conn.info["name"]))
         return
     if not form.topic.strip() and not doc_text.strip():
         st.warning(tr("need_topic"))
         return
+    if len(doc_text) > MAX_DOC_CHARS:
+        if conn.is_chat:
+            st.info(tr("doc_long", used=MAX_DOC_CHARS, total=len(doc_text)))
+        else:
+            doc_text = read_long_document(doc_text, form.topic, conn)
+            if doc_text is None:
+                return
 
     forget_presentation()          # the previous presentation is replaced by the new one
+    load_data(form)
     plan_request = {"topic": form.topic, "doc_text": doc_text, "commentary": form.commentary,
                     "settings": form.settings}
 
     if form.outline_first:
         outline_prompt = build_outline_prompt(form.topic, doc_text, form.tone, form.commentary, form.num_slides,
-                                              for_chat=conn.is_chat)
+                                              for_chat=conn.is_chat, data_text=data_text(), **brief(form.settings))
         if conn.is_chat:
             st.session_state["chat_request"] = {"kind": "outline", "prompt": outline_prompt, **plan_request}
             return
@@ -75,12 +174,13 @@ def handle_submit(form, conn):
                 status.update(label=tr("status_plan_done"), state="complete")
             except Exception as e:
                 status.update(label=tr("status_failed"), state="error")
-                st.error(tr("error", error=e))
+                show_error(e, conn)
         return
 
     prompt = build_prompt(topic=form.topic, doc_text=doc_text, tone=form.tone, text_amount=form.text_amount,
                           commentary=form.commentary, num_slides=form.num_slides,
-                          speaker_notes=form.speaker_notes, for_chat=conn.is_chat)
+                          speaker_notes=form.speaker_notes, for_chat=conn.is_chat,
+                          minutes=form.minutes or None, data_text=data_text(), **brief(form.settings))
     if conn.is_chat:
         # copy & paste: the request is shown by chat_panel(); the deck is built when the answer comes back
         st.session_state["chat_request"] = {"kind": "deck", "prompt": prompt, "topic": form.topic,
@@ -181,6 +281,7 @@ def outline_panel(conn):
         topic=request["topic"], doc_text=request["doc_text"], tone=settings["tone"],
         text_amount=settings["text_amount"], commentary=request["commentary"], num_slides=len(edited),
         speaker_notes=settings["speaker_notes"], for_chat=conn.is_chat, outline=approved,
+        minutes=settings.get("minutes"), data_text=data_text(), **brief(settings),
     )
     if conn.is_chat:
         st.session_state["chat_request"] = {"kind": "deck", "prompt": prompt, "topic": request["topic"],

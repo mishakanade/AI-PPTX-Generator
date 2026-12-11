@@ -1,7 +1,6 @@
 """The design section: colour theme (or custom colours), transition, logo and style cards."""
 import hashlib
 from dataclasses import dataclass
-from typing import Optional
 
 import streamlit as st
 
@@ -9,10 +8,17 @@ import ui_text
 from generator.design.colors import from_hex, readable_theme, to_hex
 from generator.design.styles import STYLES
 from generator.design.themes import THEMES
+from generator.images.pictures import fit_for_slides
 from generator.render.builder import theme_colors
 from generator.render.logo import logo_aspect
 from interface.common import (
-    CUSTOM_THEME, current_language, sample_preview, show_slide, show_swatches, tr, tr_in,
+    CUSTOM_THEME,
+    current_language,
+    sample_preview,
+    show_slide,
+    show_swatches,
+    tr,
+    tr_in,
 )
 
 
@@ -22,8 +28,8 @@ class Design:
     style: str
     theme: object                 # a theme name, or a colour dict for custom colours
     theme_label: str              # how the theme is named in the result caption
-    transition: Optional[str]     # None, "fade", "push" or "wipe"
-    logo: Optional[bytes]
+    transition: str | None     # None, "fade", "push" or "wipe"
+    logo: bytes | None
 
     @property
     def key(self):
@@ -46,7 +52,9 @@ def design_section():
         logo = _logo_choice()
 
     st.markdown(f"**{tr('style')}**")
-    for column, (style_key, style) in zip(st.columns(len(STYLES)), STYLES.items()):
+    st.html(PHONE_CARDS_CSS)
+    cards = st.container(key="style_cards")       # the key gives the CSS above a name to aim at
+    for column, (style_key, style) in zip(cards.columns(len(STYLES)), STYLES.items()):
         with column, st.container(border=True):
             # each card shows the real title slide of the example deck in this style and theme
             show_slide(sample_preview(style_key, theme, lang)[0])
@@ -107,6 +115,21 @@ def _logo_choice():
     return logo
 
 
+# On a phone Streamlit puts columns under each other, so five style cards would take five
+# screens of scrolling. Narrower than 640 px, the cards go two to a row, without descriptions.
+PHONE_CARDS_CSS = """<style>
+@media (max-width: 640px) {
+  .st-key-style_cards [data-testid="stHorizontalBlock"] { flex-wrap: wrap; gap: 0.5rem; }
+  .st-key-style_cards [data-testid="stColumn"] {
+    flex: 0 1 calc(50% - 0.5rem) !important; min-width: calc(50% - 0.5rem) !important;
+    width: calc(50% - 0.5rem) !important;
+  }
+  .st-key-style_cards [data-testid="stCaptionContainer"] { display: none; }
+}
+</style>"""
+LOGO_SIDE = 1200   # pixels; plenty for a logo in a corner, even on a large screen
+
+
 def _select_style(style_key):
     st.session_state["style"] = style_key
 
@@ -117,11 +140,12 @@ def _take_logo():
     if not uploaded:
         return
     try:
-        logo_aspect(uploaded.getvalue())
+        logo = fit_for_slides(uploaded.getvalue(), max_side=LOGO_SIDE)   # a logo needs few pixels
+        logo_aspect(logo)
     except ValueError:
         st.session_state["logo_message"] = tr("logo_not_image")
         return
-    st.session_state["logo"] = uploaded.getvalue()
+    st.session_state["logo"] = logo
 
 
 def _remove_logo():

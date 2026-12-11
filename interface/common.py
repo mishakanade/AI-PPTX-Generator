@@ -1,12 +1,12 @@
 """Translations, small helpers and values shared by the interface modules."""
 import re
 from dataclasses import dataclass
-from typing import Optional
 
 import streamlit as st
 
 import ui_text
 from generator import config
+from generator.content.errors import explain
 from generator.design.colors import to_hex
 from generator.design.sample_deck import SAMPLE_DECKS, SAMPLE_IMAGE, sample_photo_url
 from generator.render.builder import build_preview
@@ -26,13 +26,21 @@ DEFAULT_MODELS = {"gemini": config.MODELS[0], "openai": config.OPENAI_MODEL, "cl
 PROVIDER_NAMES = {"gemini": "Gemini", "openai": "ChatGPT", "claude": "Claude"}
 
 
+def current_settings():
+    """The generation settings of the current presentation, with defaults for whatever is missing
+    (a project saved by an older version, or a deck opened from a bare JSON file)."""
+    from generator.content.presets import TONE_PRESETS
+    defaults = {"tone": next(iter(TONE_PRESETS)), "text_amount": "Balanced", "speaker_notes": True}
+    return {**defaults, **(st.session_state.get("settings") or {})}
+
+
 @dataclass
 class Connection:
     """Who writes the content and with which keys, as chosen in the sidebar."""
     provider: str                 # "gemini", "openai", "claude" or "chat"
-    ai_key: Optional[str]         # None in chat mode or when no key is known
-    ai_model: Optional[str]       # None for the provider's default model
-    unsplash_key: Optional[str]
+    ai_key: str | None         # None in chat mode or when no key is known
+    ai_model: str | None       # None for the provider's default model
+    unsplash_key: str | None
 
     @property
     def info(self):
@@ -102,10 +110,21 @@ def secret(name):
         return None
 
 
+def show_error(error, conn):
+    """Advice the user can act on, with the raw message kept under "technical details"."""
+    code = explain(error, conn.provider)
+    provider = conn.info["name"] if conn.info else conn.name
+    st.error(tr(f"err_{code}", provider=provider, model=conn.ai_model or DEFAULT_MODELS.get(conn.provider, ""),
+                error=error))
+    if code != "unknown":
+        with st.expander(tr("error_details")):
+            st.code(str(error)[:3000], language=None, wrap_lines=True)
+
+
 def forget_presentation():
     """Remove the current presentation and everything that belongs to it from the session."""
     for key in ("deck", "photos", "photo_warnings", "file_name", "pptx_bytes", "preview", "rendered_design",
-                "chat_request", "regen_chat_prompt", "outline", "outline_request"):
+                "chat_request", "regen_chat_prompt", "outline", "outline_request", "data"):
         st.session_state.pop(key, None)
 
 

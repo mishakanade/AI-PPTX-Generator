@@ -59,10 +59,24 @@ TEXTS = {
         "num_slides": "Number of slides",
         "speaker_notes": "Write speaker notes",
         "speaker_notes_help": "What to say on each slide. Saved in the notes of the PowerPoint file.",
+        "data_file": "Your data for charts (optional)",
+        "data_file_help": "A CSV or Excel table: the first column holds labels, the others numbers. "
+                          "Charts are drawn from these numbers exactly; the AI only chooses and explains them.",
+        "data_error": "⚠️ {reason} The data was not used.",
+        "data_loaded": "📊 Data: {tables} table(s), {charts} chart(s) prepared from your numbers.",
+        "goal": "Purpose of the talk",
+        "goal_help": "Sets the storyline: how the slides are ordered and what each one has to do.",
+        "audience": "Audience (optional)",
+        "audience_placeholder": "City council members / first-year students / investors",
+        "minutes": "Length of the talk, minutes (optional)",
+        "minutes_help": "Sets how much the speaker notes say. 0 = not set.",
+        "auto_review": "Check and improve automatically",
+        "auto_review_help": "After writing, the app checks every slide (topic-label titles, filler phrases, "
+                            "repetitions, too much text…) and lets the AI fix what it found in a second pass.",
         "outline_first": "Show me the plan first",
         "outline_first_help": "The AI first proposes the list of slides; you edit it, then the slides are written.",
         "generate": "🚀 Generate presentation",
-        "design_hint": "The design on the right can be changed at any time, even after generation.",
+        "design_hint": "The design (style, colours, logo) can be changed at any time, even after generation.",
 
         # design
         "design": "Design",
@@ -93,7 +107,11 @@ TEXTS = {
         "doc_damaged": "Could not read {name}: the file looks damaged.",
         "doc_empty": "No text found in {name}.",
         "doc_scan": "No text found in {name}. It may be a scan: pages stored as images, not text.",
+        "doc_too_big": "{name} is too large to read: it unpacks to hundreds of megabytes.",
         "doc_long": "ℹ️ The document is long: only the first {used:,} of its {total:,} characters were used.",
+        "status_digest": "Reading the long document: part {number} of {total}…",
+        "doc_digested": "📚 The whole document was read in {parts} parts and the presentation was built from their digest.",
+        "doc_digested_partly": "📚 The document was read in {parts} parts (of {total}); the rest was too long to include.",
         "add_key_first": "⚠️ Add a {provider} API key under **API keys** in the sidebar first.",
         "need_topic": "⚠️ Please enter a topic or upload a document!",
         "status_writing": "Writing the content with {provider}…",
@@ -103,6 +121,22 @@ TEXTS = {
         "status_done": "Content is ready",
         "status_failed": "Generation failed",
         "error": "❌ An error occurred: {error}",
+        "error_details": "Technical details",
+        "err_bad_key": "🔑 {provider} did not accept the API key. Check that it was copied completely, without "
+                       "spaces, and that it is still active, or paste another one under **API keys** in the sidebar.",
+        "err_quota": "💳 The {provider} account has no credit or quota left. Top up the balance or check the plan "
+                     "in your {provider} account, or choose another AI in the sidebar.",
+        "err_rate_limit": "⏳ {provider} reports too many requests right now, or this period's quota is used up. "
+                          "Wait a minute and try again.",
+        "err_model_not_found": "🧩 {provider} does not know the model “{model}”. Check the name in the **Model** "
+                               "field, or leave it empty to use the default model.",
+        "err_overloaded": "🌩️ {provider} is overloaded or temporarily unavailable. The app already retried; try again "
+                          "in a few minutes or choose another AI.",
+        "err_network": "🌐 No connection to {provider}. Check the internet connection, a VPN or a proxy, and try again.",
+        "err_refused": "🚫 The AI declined to write this presentation. Try rephrasing the topic.",
+        "err_unusable_answer": "🤔 The AI's answers could not be turned into slides, even after several attempts. "
+                               "Try again, or choose another model.",
+        "err_unknown": "❌ Something went wrong: {error}",
         "build_error": "❌ Could not build the presentation: {error}",
         "unsplash_limit": (
             "Unsplash rejected some requests: the key is invalid or its hourly limit is used up, "
@@ -126,7 +160,8 @@ TEXTS = {
         "json_header": "🔍 Generated content (JSON)",
         "example": "Example",
         "example_caption": "This is a built-in sample presentation drawn in the selected style and theme. "
-                           "Fill in the form on the left to generate your own.",
+                           "Fill in the form in the sidebar to generate your own (on a phone, open it "
+                           "with the » button at the top left).",
 
         # editing
         "edit_header": "✏️ Edit slides",
@@ -161,6 +196,29 @@ TEXTS = {
         ),
         "regen_chat_show": "📋 Show the request",
         "regen_chat_apply": "Apply the answer",
+
+
+        # quality check
+        "status_reviewing": "Checking the slides and letting {provider} fix what was found…",
+        "quality_header": "🩺 Quality check: {score}/100",
+        "quality_clean": "No problems found: titles state takeaways, no filler, no repetitions, text fits.",
+        "quality_caption": "Found by the app's own checks. Fix them by hand under Edit slides, or let the AI do it.",
+        "fix_ai": "🪄 Fix with AI",
+        "fix_working": "{provider} is editing the presentation…",
+        "fix_not_better": "The AI's version was not better by these checks, so the current one is kept.",
+        "fix_chat_show": "📋 Show the editing request",
+        "fix_chat_apply": "Apply the edited version",
+        "q_title_label": "Slide {n}: the title “{title}” only names a topic; a takeaway sentence works better.",
+        "q_title_long": "Slide {n}: the title is long ({words} words).",
+        "q_too_much_text": "Slide {n}: {words} words of bullets (the limit is {limit}).",
+        "q_long_items": "Slide {n}: {count} texts are longer than {limit} words.",
+        "q_filler": "Slide {n}: filler phrase “{phrase}”.",
+        "q_stat_without_number": "Slide {n}: the figure “{value}” has no number in it.",
+        "q_language_mix": "Slide {n}: written in a different language than the rest.",
+        "q_repeat": "Slide {n}: repeats a point from slide {other}.",
+        "q_same_type_run": "Slide {n}: the third “{type}” slide in a row.",
+        "q_no_closing": "There is no closing slide with takeaways.",
+        "q_missing_notes": "Speaker notes are missing on slides {slides}.",
 
         # outline
         "outline_header": "🗂️ The plan",
@@ -252,10 +310,24 @@ TEXTS = {
         "num_slides": "Количество слайдов",
         "speaker_notes": "Писать заметки докладчика",
         "speaker_notes_help": "Что говорить на каждом слайде. Сохраняется в заметках файла PowerPoint.",
+        "data_file": "Ваши данные для диаграмм (необязательно)",
+        "data_file_help": "Таблица CSV или Excel: в первом столбце подписи, в остальных числа. "
+                          "Диаграммы строятся точно по этим числам; ИИ только выбирает их и объясняет.",
+        "data_error": "⚠️ {reason} Данные не использованы.",
+        "data_loaded": "📊 Данные: таблиц — {tables}, подготовлено диаграмм — {charts}.",
+        "goal": "Цель выступления",
+        "goal_help": "Задаёт схему повествования: в каком порядке идут слайды и что каждый должен сделать.",
+        "audience": "Аудитория (необязательно)",
+        "audience_placeholder": "Депутаты гордумы / первокурсники / инвесторы",
+        "minutes": "Длительность выступления, минут (необязательно)",
+        "minutes_help": "Определяет объём заметок докладчика. 0 — не задано.",
+        "auto_review": "Проверить и улучшить автоматически",
+        "auto_review_help": "После написания приложение проверяет каждый слайд (заголовки-ярлыки, «вода», "
+                            "повторы, слишком много текста…) и даёт ИИ исправить найденное вторым проходом.",
         "outline_first": "Сначала показать план",
         "outline_first_help": "ИИ сначала предложит список слайдов; вы его поправите, и только потом пишутся слайды.",
         "generate": "🚀 Создать презентацию",
-        "design_hint": "Оформление справа можно менять когда угодно, даже после генерации.",
+        "design_hint": "Оформление (стиль, цвета, логотип) можно менять когда угодно, даже после генерации.",
 
         "design": "Оформление",
         "colour_theme": "Цветовая палитра",
@@ -284,7 +356,11 @@ TEXTS = {
         "doc_damaged": "Не удалось прочитать {name}: файл, похоже, повреждён.",
         "doc_empty": "В файле {name} нет текста.",
         "doc_scan": "В файле {name} нет текста. Возможно, это скан: страницы сохранены картинками.",
+        "doc_too_big": "Файл {name} слишком велик: в распакованном виде это сотни мегабайт.",
         "doc_long": "ℹ️ Документ длинный: использованы первые {used:,} из {total:,} символов.",
+        "status_digest": "Читаю длинный документ: часть {number} из {total}…",
+        "doc_digested": "📚 Документ прочитан целиком, по частям ({parts}); презентация построена по их конспекту.",
+        "doc_digested_partly": "📚 Документ прочитан по частям: {parts} из {total}; остальное не вошло из-за объёма.",
         "add_key_first": "⚠️ Сначала добавьте ключ {provider} API в **API-ключи** на боковой панели.",
         "need_topic": "⚠️ Введите тему или загрузите документ!",
         "status_writing": "{provider} пишет содержание…",
@@ -294,6 +370,22 @@ TEXTS = {
         "status_done": "Содержание готово",
         "status_failed": "Генерация не удалась",
         "error": "❌ Произошла ошибка: {error}",
+        "error_details": "Технические подробности",
+        "err_bad_key": "🔑 {provider} не принял API-ключ. Проверьте, что он скопирован целиком, без пробелов, и всё ещё "
+                       "действует, или вставьте другой в **API-ключи** на боковой панели.",
+        "err_quota": "💳 На аккаунте {provider} закончились деньги или квота. Пополните баланс или проверьте тариф "
+                     "в личном кабинете {provider}, либо выберите другой ИИ на боковой панели.",
+        "err_rate_limit": "⏳ {provider} сообщает о слишком большом числе запросов или об исчерпанной квоте на этот "
+                          "период. Подождите минуту и попробуйте снова.",
+        "err_model_not_found": "🧩 {provider} не знает модель «{model}». Проверьте название в поле **Модель** или "
+                               "оставьте его пустым, чтобы взять модель по умолчанию.",
+        "err_overloaded": "🌩️ {provider} перегружен или временно недоступен. Приложение уже повторило попытки; "
+                          "попробуйте через несколько минут или выберите другой ИИ.",
+        "err_network": "🌐 Нет связи с {provider}. Проверьте интернет, VPN или прокси и попробуйте снова.",
+        "err_refused": "🚫 ИИ отказался писать эту презентацию. Попробуйте сформулировать тему иначе.",
+        "err_unusable_answer": "🤔 Ответы ИИ не удалось превратить в слайды даже после нескольких попыток. "
+                               "Попробуйте ещё раз или выберите другую модель.",
+        "err_unknown": "❌ Что-то пошло не так: {error}",
         "build_error": "❌ Не удалось собрать презентацию: {error}",
         "unsplash_limit": (
             "Unsplash отклонил часть запросов: ключ неверный или исчерпан часовой лимит, "
@@ -316,7 +408,8 @@ TEXTS = {
         "json_header": "🔍 Сгенерированное содержание (JSON)",
         "example": "Пример",
         "example_caption": "Это встроенная демонстрационная презентация в выбранном стиле и палитре. "
-                           "Заполните форму слева, чтобы создать свою.",
+                           "Заполните форму на боковой панели, чтобы создать свою (на телефоне она "
+                           "открывается кнопкой » вверху слева).",
 
         "edit_header": "✏️ Правка слайдов",
         "edit_caption": "Меняйте заголовки и текст или удаляйте слайды. Файл перерисуется без нового "
@@ -349,6 +442,27 @@ TEXTS = {
         ),
         "regen_chat_show": "📋 Показать запрос",
         "regen_chat_apply": "Применить ответ",
+
+        "status_reviewing": "Проверяю слайды, {provider} исправляет найденное…",
+        "quality_header": "🩺 Проверка качества: {score}/100",
+        "quality_clean": "Проблем не найдено: заголовки — тезисы, без «воды» и повторов, текст помещается.",
+        "quality_caption": "Найдено собственными проверками приложения. Исправьте вручную в «Правке слайдов» или поручите ИИ.",
+        "fix_ai": "🪄 Исправить с ИИ",
+        "fix_working": "{provider} редактирует презентацию…",
+        "fix_not_better": "Версия ИИ по этим проверкам не оказалась лучше, поэтому оставлена текущая.",
+        "fix_chat_show": "📋 Показать запрос на правку",
+        "fix_chat_apply": "Применить исправленную версию",
+        "q_title_label": "Слайд {n}: заголовок «{title}» только называет тему; лучше сформулировать вывод.",
+        "q_title_long": "Слайд {n}: длинный заголовок ({words} слов).",
+        "q_too_much_text": "Слайд {n}: {words} слов в пунктах (предел — {limit}).",
+        "q_long_items": "Слайд {n}: {count} текста(ов) длиннее {limit} слов.",
+        "q_filler": "Слайд {n}: «вода» — «{phrase}».",
+        "q_stat_without_number": "Слайд {n}: в цифре «{value}» нет числа.",
+        "q_language_mix": "Слайд {n}: написан на другом языке, чем остальные.",
+        "q_repeat": "Слайд {n}: повторяет мысль со слайда {other}.",
+        "q_same_type_run": "Слайд {n}: третий подряд слайд типа «{type}».",
+        "q_no_closing": "Нет итогового слайда с выводами.",
+        "q_missing_notes": "Нет заметок докладчика на слайдах {slides}.",
 
         "outline_header": "🗂️ План",
         "outline_caption": "Поменяйте типы и заголовки, удалите слайды или заполните пустую строку, чтобы добавить. "
@@ -390,6 +504,13 @@ TEXTS = {
         "regen_button": "🔄 Пересоздать",
         "regen_working": "{provider} переписывает слайд…",
     },
+}
+
+GOALS = {
+    "en": {"inform": "Inform / overview", "persuade": "Persuade / proposal", "teach": "Teach / lecture",
+           "report": "Report / results", "pitch": "Pitch / investors"},
+    "ru": {"inform": "Рассказать / обзор", "persuade": "Убедить / предложение", "teach": "Обучить / лекция",
+           "report": "Отчитаться / результаты", "pitch": "Питч / инвесторы"},
 }
 
 # Names of the choices in the form. The internal values (the keys) never change.

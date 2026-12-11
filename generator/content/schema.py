@@ -8,8 +8,9 @@ These classes do two jobs:
      turned into a plain bullet slide by `normalize_deck`, so the renderer can trust the data.
 """
 import json
+import math
 import re
-from typing import List, Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -38,7 +39,7 @@ SLIDE_TYPE_GUIDE = {
 
 class Column(BaseModel):
     heading: str = Field(description="Short column heading")
-    bullets: List[str] = Field(description="2-4 short points")
+    bullets: list[str] = Field(description="2-4 short points")
 
 
 class Card(BaseModel):
@@ -58,42 +59,45 @@ class Step(BaseModel):
 
 class ChartSeries(BaseModel):
     name: str = Field(description="What this series measures, e.g. a year or a country")
-    values: List[float] = Field(description="Exactly one number per category, without units")
+    values: list[float] = Field(description="Exactly one number per category, without units")
 
 
 class Chart(BaseModel):
     kind: Literal["column", "bar", "line", "pie"]
-    categories: List[str]
-    series: List[ChartSeries]
-    unit: Optional[str] = Field(default=None, description='Unit of the numbers, such as "%" or "bn $"')
+    categories: list[str]
+    series: list[ChartSeries]
+    unit: str | None = Field(default=None, description='Unit of the numbers, such as "%" or "bn $"')
 
 
 class TableRow(BaseModel):
-    cells: List[str]
+    cells: list[str]
 
 
 class Table(BaseModel):
-    headers: List[str]
-    rows: List[TableRow]
+    headers: list[str]
+    rows: list[TableRow]
 
 
 class Slide(BaseModel):
     type: SlideType
     title: str = Field(description="Slide title, up to 8 words")
-    subtitle: Optional[str] = None
-    bullets: Optional[List[str]] = None
-    image_keyword: Optional[str] = Field(
+    subtitle: str | None = None
+    bullets: list[str] | None = None
+    image_keyword: str | None = Field(
         default=None, description="2-4 English words naming something that can be photographed"
     )
-    columns: Optional[List[Column]] = None
-    cards: Optional[List[Card]] = None
-    stats: Optional[List[Stat]] = None
-    steps: Optional[List[Step]] = None
-    quote: Optional[str] = None
-    author: Optional[str] = None
-    table: Optional[Table] = None
-    chart: Optional[Chart] = None
-    notes: Optional[str] = Field(
+    columns: list[Column] | None = None
+    cards: list[Card] | None = None
+    stats: list[Stat] | None = None
+    steps: list[Step] | None = None
+    quote: str | None = None
+    author: str | None = None
+    table: Table | None = None
+    chart: Chart | None = None
+    data_ref: str | None = Field(
+        default=None, description='Id of a prepared chart built from the user\'s data, e.g. "D1"; only when offered'
+    )
+    notes: str | None = Field(
         default=None, description="What the presenter says on this slide: 2-4 sentences, not a copy of the slide"
     )
 
@@ -101,21 +105,26 @@ class Slide(BaseModel):
 class Deck(BaseModel):
     title: str
     subtitle: str
-    slides: List[Slide]
-    notes: Optional[str] = Field(default=None, description="What the presenter says on the title slide")
+    slides: list[Slide]
+    notes: str | None = Field(default=None, description="What the presenter says on the title slide")
 
 
 class OutlineSlide(BaseModel):
     type: SlideType
     title: str = Field(description="Slide title, up to 8 words")
-    focus: Optional[str] = Field(default=None, description="What the slide will say, one sentence")
+    focus: str | None = Field(default=None, description="What the slide will say, one sentence")
 
 
 class Outline(BaseModel):
     """The plan of a presentation: one line per slide, before any slide is written."""
     title: str
     subtitle: str
-    slides: List[OutlineSlide]
+    slides: list[OutlineSlide]
+
+
+class Digest(BaseModel):
+    """The essentials of one part of a long document."""
+    points: list[str] = Field(description="Key facts, numbers, definitions and quotations, one per item")
 
 
 class ContentError(Exception):
@@ -130,8 +139,25 @@ def _clean(text):
     return " ".join(str(text or "").split())
 
 
+TITLE_LIMIT = 160     # characters; a title is a short sentence, longer ones would fill the slide
+
+
+def _short(text, limit):
+    """The text cut to `limit` characters at a word boundary, with "…" where it was cut."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1]
+    if " " in cut[limit // 2:]:
+        cut = cut[:cut.rindex(" ")]
+    return cut.rstrip(" ,;:.-–—") + "…"
+
+
 def _clean_list(items, limit):
-    cleaned = [_clean(item) for item in (items or [])]
+    if isinstance(items, str):
+        items = [items]                      # one text where a list was expected
+    elif not isinstance(items, (list, tuple)):
+        items = []                           # a number, true/false, an object: nothing usable
+    cleaned = [_clean(item) for item in items]
     return [item for item in cleaned if item][:limit]
 
 
@@ -161,7 +187,7 @@ def _normalize_slide(slide):
     """Return a copy of the slide that is guaranteed to have what its layout needs."""
     data = {
         "type": slide.type,
-        "title": _clean(slide.title) or "Slide",
+        "title": _short(_clean(slide.title), TITLE_LIMIT) or "Slide",
         "subtitle": _clean(slide.subtitle) or None,
         "image_keyword": _clean(slide.image_keyword) or None,
         "notes": _clean(slide.notes) or None,
@@ -206,6 +232,9 @@ def _normalize_slide(slide):
                     rows.append(TableRow(cells=cells))
             if len(rows) >= 2:
                 return Slide(**data, table=Table(headers=headers, rows=rows))
+    elif kind == "chart" and _clean(slide.data_ref):
+        # a chart from the user's data: its numbers are filled in later by data.bind_data_charts
+        return Slide(**data, data_ref=_clean(slide.data_ref).upper())
     elif kind == "chart" and slide.chart:
         chart = _normalize_chart(slide.chart)
         if chart:
@@ -218,9 +247,7 @@ def _normalize_slide(slide):
         parts = _clean_list(slide.bullets, 6)
         if len(parts) >= 2:
             return Slide(**data, bullets=parts)
-    elif kind == "image":
-        return Slide(**data)
-    elif kind == "section":
+    elif kind == "image" or kind == "section":
         return Slide(**data)
     elif kind == "closing":
         return Slide(**data, bullets=_clean_list(slide.bullets, 4) or None)
@@ -237,7 +264,9 @@ def _normalize_slide(slide):
 def _normalize_chart(chart):
     """Return a chart whose series all have one value per category, or None if that is impossible."""
     categories = _clean_list(chart.categories, 8)
-    series = [s for s in chart.series if s.values][: 1 if chart.kind == "pie" else 3]
+    # a value like 1e308 or Infinity cannot be drawn (and sums of them overflow): such a series is left out
+    series = [s for s in chart.series if s.values and all(math.isfinite(v) and abs(v) < 1e15 for v in s.values)]
+    series = series[: 1 if chart.kind == "pie" else 3]
     if not categories or not series:
         return None
     # cut everything to the shortest list: a missing value must not be invented
@@ -255,7 +284,7 @@ def _normalize_chart(chart):
 def normalize_deck(deck):
     """Repair a deck so that every slide can be drawn by its layout."""
     return Deck(
-        title=_clean(deck.title) or "Presentation",
+        title=_short(_clean(deck.title), TITLE_LIMIT) or "Presentation",
         subtitle=_clean(deck.subtitle),
         notes=_clean(deck.notes) or None,
         slides=[_normalize_slide(slide) for slide in deck.slides],
@@ -266,7 +295,8 @@ def _repair_chart_numbers(chart):
     """Turn chart values like "12,5%" into 12.5 (only needed when the strict schema was not used)."""
     if not isinstance(chart, dict):
         return
-    for series in chart.get("series") or []:
+    series_list = chart.get("series")
+    for series in series_list if isinstance(series_list, list) else []:
         if not isinstance(series, dict) or not isinstance(series.get("values"), list):
             continue
         numbers = []
@@ -280,26 +310,40 @@ def _repair_chart_numbers(chart):
         series["values"] = numbers
 
 
+def _load_json(raw_text):
+    """The JSON object in a model's answer. Raises ContentError if there is none.
+
+    The outermost {...} is taken: models sometimes wrap JSON in explanations or code fences.
+    RecursionError is a JSON nested thousands of levels deep, which no real answer is.
+    """
+    match = re.search(r"\{.*\}", raw_text or "", re.DOTALL)
+    try:
+        return json.loads(match.group(0) if match else raw_text)
+    except (ValueError, TypeError, RecursionError) as e:
+        raise ContentError("The model returned an answer that is not valid JSON. Please try again.") from e
+
+
+def _known_type(value):
+    """True for the name of a slide type. A model may put anything there, even a list."""
+    return isinstance(value, str) and value in SLIDE_TYPE_GUIDE
+
+
 def parse_deck(raw_text):
     """Turn the model's text answer into a checked and repaired Deck.
 
     Raises ContentError when the answer is not a presentation at all.
     """
-    # Take the outermost {...}: models sometimes wrap JSON in explanations or code fences.
-    match = re.search(r"\{.*\}", raw_text or "", re.DOTALL)
-    try:
-        data = json.loads(match.group(0) if match else raw_text)
-    except (json.JSONDecodeError, TypeError) as e:
-        raise ContentError("The model returned an answer that is not valid JSON. Please try again.") from e
+    data = _load_json(raw_text)
 
     # Small repairs for answers produced without the strict schema.
     if isinstance(data, dict):
         data.setdefault("title", "")
         data.setdefault("subtitle", "")
-    for slide in data.get("slides", []) if isinstance(data, dict) else []:
+    slides = data.get("slides") if isinstance(data, dict) else None
+    for slide in slides if isinstance(slides, list) else []:
         if isinstance(slide, dict):
             slide.setdefault("title", "")
-            if slide.get("type") not in SLIDE_TYPE_GUIDE:
+            if not _known_type(slide.get("type")):
                 slide["type"] = "bullets"
             if "bullets" not in slide and isinstance(slide.get("content"), list):
                 slide["bullets"] = slide["content"]
@@ -322,11 +366,7 @@ def parse_slide(raw_text):
     The slide goes through exactly the same checks as a slide of a whole presentation.
     Raises ContentError when the answer is not a slide at all.
     """
-    match = re.search(r"\{.*\}", raw_text or "", re.DOTALL)
-    try:
-        data = json.loads(match.group(0) if match else raw_text)
-    except (json.JSONDecodeError, TypeError) as e:
-        raise ContentError("The model returned an answer that is not valid JSON. Please try again.") from e
+    data = _load_json(raw_text)
     if not isinstance(data, dict):
         raise ContentError("The model returned a slide in an unexpected format. Please try again.")
     return parse_deck(json.dumps({"title": "", "subtitle": "", "slides": [data]})).slides[0]
@@ -337,20 +377,25 @@ def parse_outline(raw_text):
 
     Raises ContentError when the answer is not a plan at all.
     """
-    match = re.search(r"\{.*\}", raw_text or "", re.DOTALL)
-    try:
-        data = json.loads(match.group(0) if match else raw_text)
-    except (json.JSONDecodeError, TypeError) as e:
-        raise ContentError("The model returned an answer that is not valid JSON. Please try again.") from e
+    data = _load_json(raw_text)
     if not isinstance(data, dict) or not isinstance(data.get("slides"), list):
         raise ContentError("The model returned a plan in an unexpected format. Please try again.")
     slides = []
     for item in data["slides"][:25]:
         if not isinstance(item, dict) or not _clean(item.get("title")):
             continue
-        kind = item.get("type") if item.get("type") in SLIDE_TYPE_GUIDE else "bullets"
+        kind = item.get("type") if _known_type(item.get("type")) else "bullets"
         slides.append(OutlineSlide(type=kind, title=_clean(item["title"]), focus=_clean(item.get("focus")) or None))
     if not slides:
         raise ContentError("The model returned a plan without slides. Please try again.")
     return Outline(title=_clean(data.get("title")) or "Presentation", subtitle=_clean(data.get("subtitle")),
                    slides=slides)
+
+
+def parse_digest(raw_text):
+    """The points of a digest answer. Raises ContentError when there are none."""
+    data = _load_json(raw_text)
+    points = _clean_list(data.get("points") if isinstance(data, dict) else None, 60)
+    if not points:
+        raise ContentError("The model returned an empty digest. Please try again.")
+    return Digest(points=points)

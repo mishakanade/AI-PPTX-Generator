@@ -14,8 +14,16 @@ from generator.render.primitives import SLIDE_H as H
 from generator.render.primitives import SLIDE_W as W
 from generator.render.primitives import Box, ChartShape, Para, Picture, SlideSpec, Text
 from generator.render.textfit import (
-    POINTS_PER_INCH, apply_scale, best_scale, count_lines, fit, fit_single_line, line_height,
-    simple_text, text_height, text_width,
+    POINTS_PER_INCH,
+    apply_scale,
+    best_scale,
+    count_lines,
+    fit,
+    fit_single_line,
+    line_height,
+    simple_text,
+    text_height,
+    text_width,
 )
 
 GAP = 0.4   # space between cards and columns, in inches
@@ -180,10 +188,12 @@ def layout_image(ctx, slide):
     text = Text(M, 0.9, 9.6, H - 2.45, paragraphs, font=style.body_font, size=22, color=(236, 236, 236),
                 valign="bottom")
     items = [Picture(0, 0, W, H, key),
-             Box(0, 0, W, H, fill=(0, 0, 0), alpha=0.5),   # dark veil so white text stays readable
+             # dark veil so white text stays readable: at 55 % even a white photo (snow, sky) becomes
+             # a grey dark enough for small white text (WCAG contrast 4.5, checked by test_rendering)
+             Box(0, 0, W, H, fill=(0, 0, 0), alpha=0.55),
              text,
              Box(M, H - 1.15, 1.2, 0.08, fill=p.accent)]
-    items.append(style.page_number(ctx, (220, 220, 220)))
+    items.append(style.page_number(ctx, WHITE))
     return SlideSpec((0, 0, 0), items)
 
 
@@ -440,6 +450,10 @@ def layout_chart(ctx, slide):
     style, p = ctx.style, ctx.palette
     items, area = style.frame(ctx, slide.title)
     chart = slide.chart
+    if chart is None:
+        # a chart that was never filled with data (data.bind_data_charts was not run): its text as bullets
+        return layout_bullets(ctx, slide.model_copy(update={"type": "bullets", "subtitle": None,
+                                                            "bullets": [slide.subtitle or slide.title]}))
     colors = series_colors(p, len(chart.categories) if chart.kind == "pie" else len(chart.series))
 
     chart_w = area.w
@@ -537,6 +551,7 @@ def build_specs(deck, style, palette, image_keys, credits=None, footer_reserve=0
               footer_reserve=footer_reserve)
     cover = style.cover(ctx, "title", deck.title, deck.subtitle)
     cover.notes = deck.notes or ""
+    cover.title = deck.title
     specs = [cover]
     seen = {}   # how many slides of each type were drawn so far: chooses the layout variant
     for i, slide in enumerate(deck.slides):
@@ -552,5 +567,6 @@ def build_specs(deck, style, palette, image_keys, credits=None, footer_reserve=0
         if _image_key(ctx, slide) and slide.type in ("bullets", "image") and credits.get(slide.image_keyword):
             notes.append(credits[slide.image_keyword])
         spec.notes = "\n\n".join(notes)
+        spec.title = slide.title
         specs.append(spec)
     return specs

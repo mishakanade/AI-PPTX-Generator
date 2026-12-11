@@ -7,8 +7,8 @@ from streamlit.testing.v1 import AppTest
 
 from generator import config
 from generator.content import llm
-from generator.images import unsplash
 from generator.design.sample_deck import sample_photo, sample_photo_url
+from generator.images import unsplash
 from tests.stress_deck import STRESS_DECK
 
 APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.py")
@@ -32,7 +32,13 @@ def fakes(monkeypatch):
         photo = unsplash.Photo(sample_photo(), sample_photo_url(), "Jane Doe", "https://unsplash.com/@jane")
         return {k: photo for k in keywords if k != "missing"}, []
 
+    def fake_review(deck, prompt, *args, **kwargs):
+        counts["review"] = counts.get("review", 0) + 1
+        counts["review_prompt"] = prompt
+        return deck                                   # the editor's pass changes nothing here
+
     monkeypatch.setattr(llm, "generate_deck", fake_generate)
+    monkeypatch.setattr(llm, "review_deck", fake_review)
     monkeypatch.setattr(unsplash, "fetch_photos", fake_photos)
     monkeypatch.setattr(config, "GEMINI_API_KEY", "fake")
     monkeypatch.setattr(config, "UNSPLASH_CLIENT_ID", "fake")
@@ -111,6 +117,7 @@ def test_custom_colours_from_the_pickers(fakes):
     app.button(key="generate").click().run()
     assert not app.exception and not app.error
     from io import BytesIO
+
     from pptx import Presentation
     slide = Presentation(BytesIO(app.session_state["pptx_bytes"])).slides[0]
     assert str(slide.background.fill.fore_color.rgb) == "102030"
@@ -213,7 +220,8 @@ def test_copy_and_paste_mode_builds_the_deck_from_a_pasted_answer(fakes, monkeyp
     answer = {"title": "Космос", "subtitle": "Обзор", "slides": [
         {"type": "bullets", "title": f"Слайд {i}", "bullets": ["a", "b"], "image_keyword": "rocket launch"}
         for i in range(5)]}
-    app.text_area(key="chat_answer_deck").set_value("Конечно! Вот JSON:\n```json\n" + json.dumps(answer, ensure_ascii=False) + "\n```")
+    reply = "Конечно! Вот JSON:\n```json\n" + json.dumps(answer, ensure_ascii=False) + "\n```"
+    app.text_area(key="chat_answer_deck").set_value(reply)
     app.button(key="chat_build_deck").click().run()
     assert not app.exception and not app.error
     deck = app.session_state["deck"]
@@ -288,6 +296,16 @@ def test_a_saved_project_opens_with_its_design(fakes):
     assert fakes["gemini"] == 1                         # opening did not ask the AI again
 
 
+def test_a_bare_deck_saved_from_a_chat_opens_and_can_be_checked(fakes):
+    """Such a file has no settings; the quality section still needs them."""
+    from generator.design.sample_deck import SAMPLE_DECK
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    raw = SAMPLE_DECK.model_dump_json().encode()
+    app.file_uploader(key="project_file").set_value(("answer.json", raw, "application/json")).run()
+    assert not app.exception and not app.error
+    assert app.session_state["settings"]["text_amount"] == "Balanced"
+
+
 def test_a_file_that_is_not_a_project_shows_an_error(fakes):
     app = AppTest.from_file(APP, default_timeout=60).run()
     app.file_uploader(key="project_file").set_value(("x.json", b"hello", "application/json")).run()
@@ -333,6 +351,7 @@ def test_another_photo_and_remove_photo(fakes, monkeypatch):
 
 def test_choosing_a_transition_redraws_the_file(fakes):
     from io import BytesIO
+
     from pptx import Presentation
     app = generated_app(fakes)
     app.selectbox(key="transition").set_value("wipe").run()
@@ -344,8 +363,10 @@ def test_choosing_a_transition_redraws_the_file(fakes):
 
 def test_a_logo_is_added_to_every_slide_and_saved_with_the_project(fakes):
     from io import BytesIO
+
     from PIL import Image
     from pptx import Presentation
+
     from generator.project import load_project, save_project
     buffer = BytesIO()
     Image.new("RGBA", (300, 100), (200, 0, 0, 255)).save(buffer, "PNG")
@@ -446,3 +467,177 @@ def test_pdf_button_only_where_libreoffice_exists(fakes, monkeypatch):
 
     app.selectbox(key="theme").set_value("Cyberpunk").run()        # a new design: the old PDF is not offered
     assert [b for b in app.button if b.key == "make_pdf"]
+
+
+def test_the_editors_pass_runs_after_writing_unless_switched_off(fakes):
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.text_input(key="topic").set_value("Космос")
+    app.selectbox(key="goal").set_value("persuade")
+    app.text_input(key="audience").set_value("депутаты")
+    app.number_input(key="minutes").set_value(15)
+    app.button(key="generate").click().run()
+    assert not app.exception and not app.error
+    assert "convince the audience" in fakes["prompt"] and "AUDIENCE: депутаты" in fakes["prompt"]
+    assert "so that the talk lasts about 15 minutes" in fakes["prompt"]
+    assert fakes["review"] == 1 and "PROBLEMS FOUND:" in fakes["review_prompt"]
+
+    app.checkbox(key="auto_review").uncheck()
+    app.button(key="generate").click().run()
+    assert fakes["gemini"] == 2 and fakes["review"] == 1
+
+
+def test_quality_section_lists_problems_and_fixes_them_with_ai(fakes, monkeypatch):
+    app = generated_app(fakes)
+    quality = [e for e in app.expander if "Quality check" in e.label]
+    assert quality and "/100" in quality[0].label
+
+    better = app.session_state["deck"].model_copy(deep=True)
+    better.slides[0].title = "Новый заголовок-тезис для первого слайда"
+    monkeypatch.setattr(llm, "review_deck", lambda deck, prompt, *a, **k: better)
+    app.button(key="fix_ai").click().run()
+    assert not app.exception and not app.error
+    assert app.session_state["deck"].slides[0].title == "Новый заголовок-тезис для первого слайда"
+
+
+def test_quality_fix_by_copy_and_paste(fakes):
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.selectbox(key="provider").set_value("chat").run()
+    app.text_input(key="topic").set_value("x")
+    app.button(key="generate").click().run()
+    draft = {"title": "T", "subtitle": "", "slides": [
+        {"type": "bullets", "title": "Problems", "bullets": ["In today's world things change"]}]}
+    app.text_area(key="chat_answer_deck").set_value(json.dumps(draft))
+    app.button(key="chat_build_deck").click().run()
+    app.button(key="fix_chat_show").click().run()
+    request = [c.value for c in app.code if "PROBLEMS FOUND" in c.value]
+    assert request and "names a topic" in request[0] and "in today's world" in request[0]
+
+    version = app.session_state["edit_version"]
+    fixed = {"title": "T", "subtitle": "", "slides": [
+        {"type": "bullets", "title": "Change is now measured in months", "bullets": ["Things change fast"]}]}
+    app.text_area(key=f"fix_chat_answer_{version}").set_value(json.dumps(fixed))
+    app.button(key="fix_chat_apply").click().run()
+    assert not app.exception and not app.error
+    assert app.session_state["deck"].slides[0].title == "Change is now measured in months"
+
+
+def test_uploaded_data_becomes_charts_with_the_real_numbers(fakes, monkeypatch):
+    from generator.content.schema import parse_deck
+    answer = {"title": "Финансы", "subtitle": "", "slides": [
+        {"type": "chart", "title": "Выручка растёт третий год подряд", "subtitle": "+78% к 2019", "data_ref": "D1",
+         "chart": {"kind": "pie", "categories": ["x", "y"], "series": [{"name": "fake", "values": [1, 2]}]}}]}
+    seen = {}
+
+    def fake_generate(prompt, max_slides=None, **kwargs):
+        seen["prompt"] = prompt
+        return parse_deck(json.dumps(answer, ensure_ascii=False))
+
+    monkeypatch.setattr(llm, "generate_deck", fake_generate)
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.text_input(key="topic").set_value("Финансы")
+    csv = "Год;Выручка, млн ₽\n2019;120,5\n2020;98\n2021;140\n2022;214,6\n".encode()
+    app.file_uploader(key="data_file").set_value(("finance.csv", csv, "text/csv"))
+    app.button(key="generate").click().run()
+    assert not app.exception and not app.error
+    assert "PREPARED CHARTS" in seen["prompt"] and "2022,214.6" in seen["prompt"]
+    assert any("Data: 1 table(s)" in i.value for i in app.info)
+    chart = app.session_state["deck"].slides[0].chart
+    assert chart.kind == "line" and chart.series[0].values == [120.5, 98.0, 140.0, 214.6]
+
+
+def test_a_long_document_is_read_whole_through_the_api(fakes, monkeypatch):
+    from generator.content.prompt import MAX_DOC_CHARS
+    seen = {}
+
+    def fake_digest(text, topic, **kwargs):
+        seen["length"] = len(text)
+        return "Part 1:\n- the digest of everything", 4, 4
+
+    monkeypatch.setattr(llm, "digest_document", fake_digest)
+    long_text = ("Длинный документ о космосе. " * 5000).encode()
+    assert len(long_text.decode()) > MAX_DOC_CHARS
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.file_uploader(key="document").set_value(("report.txt", long_text, "text/plain"))
+    app.button(key="generate").click().run()
+    assert not app.exception and not app.error
+    assert seen["length"] == len(long_text.decode())                       # the whole text went in
+    assert "the digest of everything" in fakes["prompt"]                  # the slides are written from it
+    assert any("read in 4 parts" in i.value for i in app.info)
+
+
+def test_a_failed_generation_shows_advice_instead_of_the_raw_error(fakes, monkeypatch):
+    from google.genai import errors
+
+    def broken(prompt, **kwargs):
+        raise errors.ClientError(400, {"error": {"code": 400, "message": "API key not valid.", "status": "X"}})
+
+    monkeypatch.setattr(llm, "generate_deck", broken)
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.text_input(key="topic").set_value("x")
+    app.button(key="generate").click().run()
+    assert not app.exception
+    assert any("did not accept the API key" in e.value for e in app.error)
+    assert any(x.label == "Technical details" for x in app.expander)
+
+
+# ----- what the page says when something is missing or fails --------------------------------
+
+def test_a_data_file_without_a_usable_table_is_explained_and_the_deck_still_made(fakes):
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.text_input(key="topic").set_value("Финансы")
+    app.file_uploader(key="data_file").set_value(("notes.csv", b"only;words\nhello;world\n", "text/csv"))
+    app.button(key="generate").click().run()
+    assert not app.exception
+    assert any("The data was not used" in w.value for w in app.warning)
+    assert fakes["gemini"] == 1 and "deck" in app.session_state
+
+
+def test_a_failed_plan_shows_advice(fakes, monkeypatch):
+    import httpx
+    import openai
+
+    def refuse(*args, **kwargs):
+        request = httpx.Request("POST", "https://api.openai.com/v1/responses")
+        raise openai.AuthenticationError("bad key", response=httpx.Response(401, request=request), body=None)
+    monkeypatch.setattr(llm, "generate_outline", refuse)
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.selectbox(key="provider").set_value("openai").run()
+    app.text_input(key="openai_key").set_value("sk-wrong")
+    app.text_input(key="topic").set_value("Космос")
+    app.checkbox(key="outline_first").check()
+    app.button(key="generate").click().run()
+    assert not app.exception
+    assert any("key" in e.value.lower() and "OpenAI" in e.value for e in app.error)
+    assert "outline" not in app.session_state
+
+
+def test_copy_and_paste_mode_asks_for_the_answer_before_building(fakes):
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.selectbox(key="provider").set_value("chat").run()
+    app.text_input(key="topic").set_value("x")
+    app.button(key="generate").click().run()
+    app.button(key="chat_build_deck").click().run()
+    assert not app.exception
+    assert any("Paste the AI's answer first" in w.value for w in app.warning)
+
+
+def test_a_failed_pdf_is_explained(fakes, monkeypatch):
+    from generator import export
+
+    def fail(pptx):
+        raise export.ExportError("LibreOffice took too long to make the PDF.")
+    monkeypatch.setattr(export, "find_soffice", lambda: "/usr/bin/soffice")
+    monkeypatch.setattr(export, "to_pdf", fail)
+    app = generated_app(fakes)
+    app.button(key="make_pdf").click().run()
+    assert not app.exception
+    assert any("PDF could not be made" in e.value and "too long" in e.value for e in app.error)
+
+
+def test_a_revision_that_is_not_better_is_not_taken(fakes):
+    app = generated_app(fakes)
+    before = app.session_state["deck"]
+    app.button(key="fix_ai").click().run()             # the fake editor returns the same deck
+    assert not app.exception and not app.error
+    assert app.session_state["deck"] == before
+    assert any("was not better" in i.value for i in app.info)

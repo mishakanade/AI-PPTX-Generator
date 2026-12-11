@@ -642,3 +642,52 @@ def test_a_revision_that_is_not_better_is_not_taken(fakes):
     assert not app.exception and not app.error
     assert app.session_state["deck"] == before
     assert any("was not better" in i.value for i in app.info)
+
+
+# ----- undo -------------------------------------------------------------------------------------
+
+def test_undo_takes_back_changes_one_by_one_and_a_new_presentation_starts_clean(fakes, monkeypatch):
+    from generator.design.sample_deck import sample_photo
+    monkeypatch.setattr(unsplash, "fetch_another", lambda keyword, exclude, client_id=None: (
+        unsplash.Photo(sample_photo(), "data:image/jpeg;base64,", "New Author", "https://u/new", "id-2"), []))
+    app = generated_app(fakes)
+    original = app.session_state["deck"]
+    assert not [b for b in app.button if b.key == "undo"]          # nothing to undo yet
+
+    version = app.session_state["edit_version"]                      # 1. a text edit
+    app.text_input(key=f"e{version}_0_title").set_value("Новый заголовок")
+    app.button(key=f"apply_{version}").click().run()
+    index = photo_slide_index(app)
+    keyword = app.session_state["deck"].slides[index].image_keyword
+    old_author = app.session_state["photos"][keyword].author
+    version = app.session_state["edit_version"]                      # 2. another photo
+    app.button(key=f"another_{version}_{index}").click().run()
+    assert app.session_state["photos"][keyword].author == "New Author"
+    assert app.button(key="undo").label == f"↶ Undo: photo on slide {index + 2}"
+
+    app.button(key="undo").click().run()                             # takes back the photo only
+    assert not app.exception and not app.error
+    assert app.session_state["photos"][keyword].author == old_author
+    assert app.session_state["deck"].slides[0].title == "Новый заголовок"
+    assert app.button(key="undo").label == "↶ Undo: text edits"
+
+    app.button(key="undo").click().run()                             # and then the edit
+    assert app.session_state["deck"] == original
+    assert not [b for b in app.button if b.key == "undo"]
+    assert "pptx_bytes" in app.session_state                         # the file was drawn again
+
+    version = app.session_state["edit_version"]                      # a change, then a new presentation
+    app.text_input(key=f"e{version}_0_title").set_value("Ещё заголовок")
+    app.button(key=f"apply_{version}").click().run()
+    app.button(key="generate").click().run()
+    assert not [b for b in app.button if b.key == "undo"]
+
+
+def test_only_the_last_ten_changes_are_kept(fakes):
+    app = generated_app(fakes)
+    for n in range(12):
+        version = app.session_state["edit_version"]
+        app.text_input(key=f"e{version}_0_title").set_value(f"Заголовок {n}")
+        app.button(key=f"apply_{version}").click().run()
+    assert len(app.session_state["history"]) == 10
+    assert app.session_state["history"][0]["deck"].slides[0].title == "Заголовок 1"

@@ -82,6 +82,12 @@ TEXTS = {
 
         # design
         "design": "Design",
+        "undo": "↶ Undo: {change}",
+        "undo_help": "Bring back the version before this change. The last 10 changes can be undone.",
+        "change_edit": "text edits",
+        "change_ai_fix": "the AI's fixes",
+        "change_regen": "slide {number} rewritten",
+        "change_photo": "photo on slide {number}",
         "tab_slides": "🖼️ Slides",
         "tab_design": "🎨 Design",
         "tab_quality": "🩺 Quality",
@@ -340,6 +346,12 @@ TEXTS = {
         "design_hint": "Оформление (стиль, цвета, логотип) можно менять когда угодно, даже после генерации.",
 
         "design": "Оформление",
+        "undo": "↶ Отменить: {change}",
+        "undo_help": "Вернуть версию до этого изменения. Можно отменить 10 последних изменений.",
+        "change_edit": "правка текста",
+        "change_ai_fix": "исправления ИИ",
+        "change_regen": "слайд {number} пересоздан",
+        "change_photo": "фото на слайде {number}",
         "tab_slides": "🖼️ Слайды",
         "tab_design": "🎨 Оформление",
         "tab_quality": "🩺 Качество",

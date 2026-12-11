@@ -15,7 +15,7 @@ from generator.design.styles import STYLES
 from generator.images import unsplash
 from generator.project import save_project
 from generator.render.builder import build_pptx, build_preview
-from interface import design, generation
+from interface import design, generation, history
 from interface.common import (
     UNSPLASH_LINK,
     current_language,
@@ -132,6 +132,10 @@ def _header(deck, photos, look):
             )
         with pdf:
             _pdf_buttons()
+        change = history.last_change()
+        if change:
+            st.button(tr("undo", change=change), key="undo", on_click=history.undo, width="stretch",
+                      type="tertiary", help=tr("undo_help"))
 
 
 def _pdf_buttons():
@@ -165,7 +169,8 @@ def _issue_text(issue):
     return tr(f"q_{issue.code}", **number, **values)
 
 
-def _replace_deck(deck):
+def _replace_deck(deck, label):
+    history.remember(label)
     st.session_state["deck"] = generation.bind(deck)
     st.session_state.pop("rendered_design", None)    # forces render() to draw again
     st.session_state["edit_version"] = st.session_state.get("edit_version", 0) + 1
@@ -199,7 +204,7 @@ def _quality_section(deck, conn):
             if fixed == deck:
                 st.session_state["fix_message"] = tr("fix_not_better")
             else:
-                _replace_deck(fixed)
+                _replace_deck(fixed, tr("change_ai_fix"))
             st.rerun()
 
 
@@ -226,7 +231,7 @@ def _fix_by_chat(deck, issues, settings):
         st.error(tr("chat_bad_answer", error=e))
         return
     st.session_state.pop("fix_chat_version", None)
-    _replace_deck(fixed)
+    _replace_deck(fixed, tr("change_ai_fix"))
     st.rerun()
 
 
@@ -267,6 +272,7 @@ def _edit_section(deck):
         if all(edit is None for edit in edits):
             st.warning(tr("keep_one"))
             return
+        history.remember(tr("change_edit"))
         st.session_state["deck"] = apply_edits(deck, title, subtitle, edits)
         st.session_state.pop("rendered_design", None)    # forces render() to draw again
         st.session_state["edit_version"] = version + 1
@@ -296,6 +302,7 @@ def _regenerate_section(deck, conn):
     if slide is None:
         return
 
+    history.remember(tr("change_regen", number=index + 2))
     photos = st.session_state["photos"]
     if slide.type in ("bullets", "image") and slide.image_keyword and slide.image_keyword not in photos:
         found, _ = unsplash.fetch_photos([slide.image_keyword], client_id=conn.unsplash_key)
@@ -397,6 +404,7 @@ def _another_photo(index, unsplash_key):
     used = {photo.photo_id for photo in photos.values() if photo.photo_id}
     photo, warnings = unsplash.fetch_another(keyword, used, client_id=unsplash_key)
     if photo:
+        history.remember(tr("change_photo", number=index + 2))
         photos[keyword] = photo
         _changed_photos()
     else:
@@ -413,11 +421,13 @@ def _upload_photo(index, widget_key):
         st.session_state["photo_message"] = tr("photo_not_image")
         return
     key = f"upload-{uuid.uuid4().hex[:8]}"     # own pictures get their own key: never searched on Unsplash
+    history.remember(tr("change_photo", number=index + 2))
     st.session_state["photos"][key] = photo
     _changed_photos(_with_keyword(index, key))
 
 
 def _remove_photo(index):
+    history.remember(tr("change_photo", number=index + 2))
     _changed_photos(_with_keyword(index, None))
 
 

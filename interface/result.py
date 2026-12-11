@@ -71,8 +71,10 @@ def workspace(conn):
     is reserved first and filled last.
     """
     top = st.container()
+    # key and on_change make the tabs remember the open one: choosing a style in "Design" redraws
+    # the page, and without them it would jump back to the first tab every time
     tabs = st.tabs([tr("tab_slides"), tr("tab_design"), tr("tab_quality"), tr("tab_edit"), tr("tab_photos"),
-                    tr("tab_notes")])
+                    tr("tab_notes")], key="workspace_tab", on_change="rerun")
     with tabs[1]:
         look = design.design_section(heading=False)
     render(look)

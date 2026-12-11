@@ -8,6 +8,8 @@ slide in the style and colours you choose.
 It is a BYOK (Bring Your Own Key) application: you use your own API keys.
 The project is in alpha and is built solo, so expect changes.
 
+![A topic typed, the presentation written, checked and redesigned in a few clicks](docs/images/demo.gif)
+
 ![Example slides in five styles and six colour themes](docs/images/slides.jpg)
 
 *Slides of the built-in example deck in several styles and colour themes, as the app draws them.*
@@ -225,6 +227,7 @@ tools/
   build_font_metrics.py      regenerates font_metrics.json
   readme_images.py           makes docs/images/slides.jpg, the example slides above
   build_icons.py             turns Lucide's SVG icons into the masks in render/icons/
+  record_demo.js             records docs/images/demo.gif from ui_demo.py (Node.js, Playwright)
   evaluate.py                compares the app with a plain "make a presentation" request
   ui_demo.py                 the app with a pretend AI, to look at every screen without keys
 .streamlit/config.toml       look of the interface

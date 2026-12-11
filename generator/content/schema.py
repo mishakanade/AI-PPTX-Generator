@@ -14,6 +14,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
+from generator.render.icons import known_icon
+
 SlideType = Literal[
     "bullets", "image", "two_columns", "cards", "stats", "chart", "quote", "statement", "timeline", "table",
     "agenda", "section", "closing",
@@ -42,14 +44,19 @@ class Column(BaseModel):
     bullets: list[str] = Field(description="2-4 short points")
 
 
+ICON_FIELD = "An icon name from the ICONS list in the instructions, or null"
+
+
 class Card(BaseModel):
     heading: str = Field(description="2-4 word heading")
     text: str = Field(description="One or two sentences")
+    icon: str | None = Field(default=None, description=ICON_FIELD)
 
 
 class Stat(BaseModel):
     value: str = Field(description='A short figure such as "73%", "4.2M" or "1969"')
     label: str = Field(description="What the figure means, up to 8 words")
+    icon: str | None = Field(default=None, description=ICON_FIELD)
 
 
 class Step(BaseModel):
@@ -183,6 +190,13 @@ def _as_bullets(slide):
     return _clean_list(lines, 6)
 
 
+def _all_or_no_icons(items):
+    """Icons on every item of a slide, or on none: a few icons among bare items look unfinished."""
+    if all(item.icon for item in items):
+        return items
+    return [item.model_copy(update={"icon": None}) for item in items]
+
+
 def _normalize_slide(slide):
     """Return a copy of the slide that is guaranteed to have what its layout needs."""
     data = {
@@ -202,15 +216,17 @@ def _normalize_slide(slide):
         if len(columns) == 2 and all(c.bullets for c in columns):
             return Slide(**data, columns=columns)
     elif kind == "cards":
-        cards = [Card(heading=_clean(c.heading), text=_clean(c.text)) for c in (slide.cards or [])[:4]]
+        cards = [Card(heading=_clean(c.heading), text=_clean(c.text), icon=known_icon(c.icon))
+                 for c in (slide.cards or [])[:4]]
         cards = [c for c in cards if c.heading or c.text]
         if len(cards) >= 2:
-            return Slide(**data, cards=cards)
+            return Slide(**data, cards=_all_or_no_icons(cards))
     elif kind == "stats":
-        stats = [Stat(value=_clean(s.value), label=_clean(s.label)) for s in (slide.stats or [])[:4]]
+        stats = [Stat(value=_clean(s.value), label=_clean(s.label), icon=known_icon(s.icon))
+                 for s in (slide.stats or [])[:4]]
         stats = [s for s in stats if s.value]
         if len(stats) >= 2:
-            return Slide(**data, stats=stats)
+            return Slide(**data, stats=_all_or_no_icons(stats))
     elif kind == "timeline":
         steps = [Step(label=_clean(s.label), text=_clean(s.text)) for s in (slide.steps or [])[:5]]
         steps = [s for s in steps if s.label or s.text]

@@ -8,6 +8,7 @@ Layouts decide *where* things go and how big the text is; *how* things look
 import math
 
 from generator.design.colors import WHITE, series_colors
+from generator.render.icons import icon_key, is_icon_key
 from generator.render.layout_tools import MARGIN as M
 from generator.render.layout_tools import Area, Ctx, heading, measured, rule, stack
 from generator.render.primitives import SLIDE_H as H
@@ -27,6 +28,14 @@ from generator.render.textfit import (
 )
 
 GAP = 0.4   # space between cards and columns, in inches
+ICON = 0.5          # side of an icon in a card or above a figure, in inches
+ICON_GAP = 0.18     # space between an icon and the text under it
+SMALLEST_SCALE = 0.55   # best_scale's limit: text is never shrunk below this share of its size
+
+
+def _icon(name, x, y, size, color):
+    """An icon picture in a colour; decorative, so it gets no alternative text."""
+    return Picture(x, y, size, size, icon_key(name, color))
 
 
 def _image_key(ctx, slide):
@@ -47,12 +56,14 @@ def _vertical_start(area, content_h):
 
 # ----- cards: shared by "cards", "stats" and "two_columns" --------------------------------
 
-def _card_grid(ctx, area, contents, columns, emphasis=False, max_scale=1.4, height_share=0.8, valign="top"):
+def _card_grid(ctx, area, contents, columns, emphasis=False, max_scale=1.4, height_share=0.8, valign="top",
+               icons=None):
     """Draw equal cards in a grid.
 
     contents is a list of functions, one per card: each takes the card's look (colours)
     and returns the paragraphs of that card. All cards of a row get the same height:
     as much as the fullest one needs, but never more than the area allows.
+    icons: one icon name per card (all of them, or None): drawn at the top of each card.
     """
     style = ctx.style
     rows = [contents[i:i + columns] for i in range(0, len(contents), columns)]
@@ -61,7 +72,8 @@ def _card_grid(ctx, area, contents, columns, emphasis=False, max_scale=1.4, heig
 
     # First pass: build the texts and measure how tall each card wants to be.
     probe = style.card(ctx, 0, 0, card_w, max_h, 0, emphasis)
-    pad_h = max_h - probe.inner.h   # vertical padding the style adds inside a card
+    icon_h = ICON + ICON_GAP if icons else 0.0
+    pad_h = max_h - probe.inner.h + icon_h   # vertical padding the style adds inside a card, and the icon
     blocks, needed = [], 0.0
     for build in contents:
         block = Text(0, 0, probe.inner.w, 0, build(probe), font=style.body_font, size=16,
@@ -69,6 +81,11 @@ def _card_grid(ctx, area, contents, columns, emphasis=False, max_scale=1.4, heig
                      bullet_char=style.bullet_char, bullet_color=probe.accent_color)
         blocks.append(block)
         needed = max(needed, text_height(block) + pad_h)
+    if icons and any(text_height(block, SMALLEST_SCALE) > max_h - pad_h for block in blocks):
+        # the text would not fit even at its smallest size next to the icons: the text wins
+        icons, icon_h = None, 0.0
+        pad_h = max_h - probe.inner.h
+        needed = max(text_height(block) + pad_h for block in blocks)
     # a single row of cards takes `height_share` of the area; two rows share all of it
     card_h = min(max_h, max(needed, area.h * height_share if len(rows) == 1 else max_h))
 
@@ -86,8 +103,11 @@ def _card_grid(ctx, area, contents, columns, emphasis=False, max_scale=1.4, heig
             x = area.x + col * (card_w + GAP)
             look = style.card(ctx, x, y, card_w, card_h, index, emphasis)
             block = blocks[index]
-            block.x, block.y, block.w, block.h = look.inner.x, look.inner.y, look.inner.w, look.inner.h
+            block.x, block.y, block.w, block.h = (look.inner.x, look.inner.y + icon_h, look.inner.w,
+                                                  look.inner.h - icon_h)
             items += look.items + [apply_scale(block, scale)]
+            if icons:
+                items.append(_icon(icons[index], look.inner.x, look.inner.y, ICON, look.accent_color))
             index += 1
         y += card_h + GAP
     return items
@@ -158,14 +178,21 @@ def _bullet_columns(ctx, area, bullets):
     return blocks
 
 
-def _marker(ctx, x, y, size, number):
-    """A list number in the style's marker: a filled circle, a filled square or just the digits."""
+def _marker(ctx, x, y, size, number, icon=None):
+    """A list number in the style's marker: a filled circle, a filled square or just the digits.
+
+    With an icon, the marker shows the icon instead of the number."""
     style, p = ctx.style, ctx.palette
     label = f"{number:02d}"
     if style.marker == "plain":
+        if icon:
+            return [_icon(icon, x, y + size * 0.1, size * 0.8, p.accent)]
         return [simple_text(x, y, size, size, label, font=style.heading_font, size=round(size * 72 * 0.5),
                             bold=True, color=p.accent, valign="middle")]
     shape = Box(x, y, size, size, fill=p.accent, ellipse=style.marker == "circle")
+    if icon:
+        inset = size * 0.24
+        return [shape, _icon(icon, x + inset, y + inset, size - 2 * inset, p.on_accent)]
     return [shape, simple_text(x, y, size, size, label, font=style.heading_font, size=round(size * 72 * 0.34),
                                bold=True, color=p.on_accent, align="center", valign="middle")]
 
@@ -217,25 +244,30 @@ def layout_cards(ctx, slide):
     items, area = style.frame(ctx, slide.title)
     cards = slide.cards
 
+    icons = [c.icon for c in cards] if all(c.icon for c in cards) else None
+
     def card(i, c):
         def build(look):
-            return [
-                Para(f"{i + 1:02d}", size=13, bold=True, color=look.accent_color, space_after=8),
+            number = [] if icons else [Para(f"{i + 1:02d}", size=13, bold=True, color=look.accent_color,
+                                            space_after=8)]
+            return number + [
                 Para(c.heading, size=20, bold=True, font=style.heading_font, color=look.heading_color, space_after=8),
                 Para(c.text, size=16),
             ]
         return build
 
     if ctx.variant % 2 == 1:
-        items += _card_rows(ctx, area, cards)
+        items += _card_rows(ctx, area, cards, icons)
     else:
         columns = 2 if len(cards) == 4 else len(cards)
-        items += _card_grid(ctx, area, [card(i, c) for i, c in enumerate(cards)], columns)
+        items += _card_grid(ctx, area, [card(i, c) for i, c in enumerate(cards)], columns, icons=icons)
     return SlideSpec(style.background(ctx), items)
 
 
-def _card_rows(ctx, area, cards):
-    """Cards as a numbered list: one row per card, a number marker on the left, rules between rows."""
+def _card_rows(ctx, area, cards, icons=None):
+    """Cards as a numbered list: one row per card, a number marker on the left, rules between rows.
+
+    With icons, each marker shows its card's icon instead of the number."""
     style, p = ctx.style, ctx.palette
     gap = 0.3
     row_h = min(1.6, (area.h - gap * (len(cards) - 1)) / len(cards))
@@ -254,7 +286,7 @@ def _card_rows(ctx, area, cards):
     items = []
     for i, block in enumerate(blocks):
         block.y = y
-        items += _marker(ctx, area.x, y + (row_h - marker) / 2, marker, i + 1)
+        items += _marker(ctx, area.x, y + (row_h - marker) / 2, marker, i + 1, icons[i] if icons else None)
         items.append(apply_scale(block, scale))
         if i < len(blocks) - 1:
             items.append(rule(text_x, y + row_h + gap / 2, area.right - text_x, p.line, 0.012))
@@ -294,8 +326,9 @@ def layout_stats(ctx, slide):
         items += _open_stats(ctx, area, stats)
     else:
         # figures were already sized to fit one line, so this grid must not enlarge them further
-        items += _card_grid(ctx, area, [stat(s) for s in stats], columns,
-                            emphasis=style.stats_emphasis, max_scale=1.0, height_share=0.62, valign="middle")
+        icons = [s.icon for s in stats] if all(s.icon for s in stats) else None
+        items += _card_grid(ctx, area, [stat(s) for s in stats], columns, emphasis=style.stats_emphasis,
+                            max_scale=1.0, height_share=0.62, valign="middle", icons=icons)
     return SlideSpec(style.background(ctx), items)
 
 
@@ -312,15 +345,24 @@ def _open_stats(ctx, area, stats):
     scale = min(best_scale(label, label_room, max_scale=1.0) for label in labels)
     label_h = min(label_room, max(text_height(apply_scale(label, scale)) for label in labels))
 
-    content_h = value_h + 0.25 + 0.05 + 0.25 + label_h
+    with_icons = all(stat.icon for stat in stats)
+    icon_h = ICON + ICON_GAP if with_icons else 0.0
+    label_room -= icon_h
+    if icon_h and label_h > label_room:                      # make the labels fit under the icons too
+        scale = min(best_scale(label, label_room, max_scale=1.0) for label in labels)
+        label_h = min(label_room, max(text_height(apply_scale(label, scale)) for label in labels))
+    content_h = icon_h + value_h + 0.25 + 0.05 + 0.25 + label_h
     y = _vertical_start(area, content_h)
     items = []
     for i, (stat, label) in enumerate(zip(stats, labels)):
         x = area.x + i * (col_w + gap)
-        items.append(simple_text(x, y, col_w, value_h, stat.value, font=style.heading_font, size=value_size,
-                                 bold=True, color=p.accent))
-        items.append(Box(x, y + value_h + 0.25, 0.6, 0.05, fill=p.accent))
-        label.x, label.y, label.h = x, y + value_h + 0.55, label_h
+        if with_icons:
+            items.append(_icon(stat.icon, x, y, ICON, p.accent))
+        items.append(simple_text(x, y + icon_h, col_w, value_h, stat.value, font=style.heading_font,
+                                 size=value_size, bold=True, color=p.accent))
+        top = y + icon_h + value_h                           # the bar and the label sit under the figure
+        items.append(Box(x, top + 0.25, 0.6, 0.05, fill=p.accent))
+        label.x, label.y, label.h = x, top + 0.55, label_h
         items.append(label)
         if i:
             items.append(Box(x - gap / 2, y, 0.015, content_h, fill=p.line))   # divider between columns
@@ -560,7 +602,8 @@ def build_specs(deck, style, palette, image_keys, credits=None, footer_reserve=0
         seen[slide.type] = ctx.variant + 1
         spec = LAYOUTS[slide.type](ctx, slide)
         for item in spec.items:
-            if isinstance(item, Picture) and not item.alt and not str(slide.image_keyword).startswith("upload-"):
+            if (isinstance(item, Picture) and not item.alt and not is_icon_key(item.key)
+                    and not str(slide.image_keyword).startswith("upload-")):
                 item.alt = slide.image_keyword or ""     # the photo search phrase describes the photo
         # speaker notes: what to say, then (if the slide shows a photo) who took the photo
         notes = [slide.notes] if slide.notes else []

@@ -40,6 +40,8 @@ The project is in alpha and is built solo, so expect changes.
 - **Your data, exact charts.** Upload a CSV or Excel table: the app prepares charts from it
   and the AI only chooses which ones to show and what they mean. The numbers in the charts come
   from your table, never from the model.
+- **Icons.** Cards and key figures get line icons chosen by the AI from a set of 144
+  (Lucide), drawn in the colours of the theme.
 - **Native, editable charts.** Column, bar, line and doughnut charts are real PowerPoint charts,
   so the data can be edited after download.
 - **5 design styles × 32 colour themes, or your own colours.** Minimal, Editorial, Corporate,
@@ -60,6 +62,8 @@ The project is in alpha and is built solo, so expect changes.
   PowerPoint's presenter view. Photo credits are added to the notes as well.
 - **Instant redesign.** After generation, pick another style or theme: the file is redrawn
   with the same content, without a new request to the AI.
+- **Undo.** Every change to the content (an edit, the AI's fixes, a slide rewritten, a photo
+  swapped) can be taken back, up to the last ten.
 - **Edit before you download.** Change titles and text or delete slides in a simple form;
   the file is redrawn without asking the model again. Or let the AI rewrite a single slide,
   optionally with a wish such as "shorter" or "turn it into a chart".
@@ -180,6 +184,7 @@ interface/
   design.py                  colour theme, custom colours, transition, logo, style cards
   generation.py              writing the content: API, copy & paste with a chat, plan first
   result.py                  drawing the file, preview, download, editing, photos, notes
+  history.py                 undo: earlier versions of the content
 ui_text.py                   every text of the interface, in English and Russian
 generator/
   config.py                  API keys and model names
@@ -213,11 +218,13 @@ generator/
     pptx_backend.py          draws slides into a .pptx file
     html_backend.py          draws slides as HTML for the preview
     logo.py                  puts the logo into a free corner of each slide
+    icons.py, icons/         the line icons (Lucide, ISC license) and their colouring
 tests/                       automated tests (see below); render_check.py reads a drawn PDF back
 tools/
   render_samples.py          saves the example deck in every style to samples/
   build_font_metrics.py      regenerates font_metrics.json
   readme_images.py           makes docs/images/slides.jpg, the example slides above
+  build_icons.py             turns Lucide's SVG icons into the masks in render/icons/
   evaluate.py                compares the app with a plain "make a presentation" request
   ui_demo.py                 the app with a pretend AI, to look at every screen without keys
 .streamlit/config.toml       look of the interface

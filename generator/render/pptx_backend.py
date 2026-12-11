@@ -16,6 +16,7 @@ from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
+from generator.render.icons import icon_png, is_icon_key
 from generator.render.primitives import SLIDE_H, SLIDE_W, Box, ChartShape, Gradient, Para, Picture, Text
 from generator.render.textfit import BULLET_INDENT_EM
 
@@ -182,7 +183,7 @@ def _draw_text(slide, block, is_title=False):
 
 
 def _draw_picture(slide, item, images):
-    data = images.get(item.key)
+    data = images.get(item.key) or (icon_png(item.key) if is_icon_key(item.key) else None)
     if not data:
         return
     picture = slide.shapes.add_picture(
@@ -204,7 +205,9 @@ def _draw_picture(slide, item, images):
         # PowerPoint's "alt text": read aloud by screen readers instead of the image
         picture._element.nvPicPr.cNvPr.set("descr", item.alt)
     else:
-        _mark_decorative(picture._element.nvPicPr.cNvPr)   # the logo, or a picture nobody described
+        # python-pptx writes the file name ("image.png") as the description: a screen reader would read it out
+        picture._element.nvPicPr.cNvPr.attrib.pop("descr", None)
+        _mark_decorative(picture._element.nvPicPr.cNvPr)   # an icon, the logo, a picture nobody described
 
 
 CHART_TYPES = {

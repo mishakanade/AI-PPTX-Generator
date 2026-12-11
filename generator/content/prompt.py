@@ -4,6 +4,7 @@ import json
 from generator.content.presets import TEXT_AMOUNT_PRESETS, TONE_PRESETS
 from generator.content.schema import SLIDE_TYPE_GUIDE
 from generator.content.storytelling import DEFAULT_GOAL, goal_block, notes_words, rules_block
+from generator.render.icons import ICON_NAMES
 
 # How many characters of the attached document are passed to the model (about 25-30 pages).
 # A longer prompt costs more and takes longer, so the rest of the document is cut off.
@@ -20,12 +21,22 @@ EXAMPLE_ANSWER = {
          "bullets": ["First point", "Second point", "Third point"], "image_keyword": "mountain lake sunrise",
          "notes": "Two to four sentences the presenter says while this slide is shown."},
         {"type": "stats", "title": "Slide Title",
-         "stats": [{"value": "73%", "label": "what this figure means"}, {"value": "4.2M", "label": "what this figure means"}]},
+         "stats": [{"value": "73%", "label": "what this figure means", "icon": "users"},
+                   {"value": "4.2M", "label": "what this figure means", "icon": "coins"}]},
         {"type": "cards", "title": "Slide Title",
-         "cards": [{"heading": "First idea", "text": "One or two sentences."}, {"heading": "Second idea", "text": "One or two sentences."}]},
+         "cards": [{"heading": "First idea", "text": "One or two sentences.", "icon": "lightbulb"},
+                   {"heading": "Second idea", "text": "One or two sentences.", "icon": "shield-check"}]},
         {"type": "closing", "title": "Slide Title", "bullets": ["First takeaway", "Second takeaway"]},
     ],
 }
+
+
+# Icons for cards and key figures: the names the app has (generator/render/icons/).
+ICON_RULE = (
+    'ICONS: on "cards" and "stats" slides give every card and every figure an "icon": the one name from '
+    "this list that best shows what that item is about. Use a different icon for each item of a slide, "
+    'and use null for all items of a slide when no icon fits well. Names: ' + ", ".join(ICON_NAMES) + "."
+)
 
 
 CHAT_ANSWER_RULE = (
@@ -132,6 +143,8 @@ def build_prompt(topic, doc_text, tone, text_amount, commentary, num_slides, spe
         "phrase of 2-4 words IN ENGLISH that describes something that can actually be photographed and "
         'matches the main subject of that slide (for example "space shuttle launch" or "steam locomotive"). '
         'Never use abstract words like "history", "era", "innovation" or "concept".',
+        "",
+        ICON_RULE,
     ]
     if data_text:
         lines += ["", data_text]
@@ -222,6 +235,7 @@ def build_slide_prompt(deck, index, instruction, tone, text_amount, speaker_note
         "- Facts must be real; do not invent numbers or quotations.",
         '- For "bullets" and "image" slides fill "image_keyword": 2-4 English words naming something '
         "that can be photographed.",
+        "- " + ICON_RULE,
     ]
     if speaker_notes:
         lines.append('- Fill "notes": 2-4 spoken sentences the presenter can say on this slide.')
@@ -307,7 +321,8 @@ def build_review_prompt(deck, issues_text, tone, text_amount, speaker_notes=True
         "- Fix every problem in the list below.",
         "- Then reread every slide against the writing rules and improve what still falls short.",
         "- Keep the language, the facts and the numbers of the draft; do not invent new numbers or quotations.",
-        "- Keep the number of slides and their order unless a problem asks for a change. Keep \"image_keyword\" values.",
+        "- Keep the number of slides and their order unless a problem asks for a change. Keep \"image_keyword\" "
+        'and "icon" values.',
         "- Return the complete presentation in the same JSON format as the draft, not only the changes.",
     ]
     if speaker_notes:

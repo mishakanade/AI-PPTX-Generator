@@ -54,3 +54,22 @@ def test_slides_can_be_deleted_and_broken_edits_are_repaired():
     assert len(deck.slides) == 1
     # a cards slide needs two cards: like a broken model answer, it becomes a bullet slide
     assert deck.slides[0].type == "bullets" and deck.slides[0].bullets == ["Lonely: just one"]
+
+
+def test_editing_cards_keeps_their_icons_and_an_added_card_drops_them():
+    from generator.content.editing import apply_edits, slide_to_text
+    from generator.design.sample_deck import SAMPLE_DECK
+    index = next(i for i, s in enumerate(SAMPLE_DECK.slides) if s.type == "cards")
+    slide = SAMPLE_DECK.slides[index]
+    assert all(card.icon for card in slide.cards)
+
+    def edit(text):
+        edits = [(s.title, slide_to_text(s), s.author) for s in SAMPLE_DECK.slides]
+        edits[index] = (slide.title, text, None)
+        return apply_edits(SAMPLE_DECK, SAMPLE_DECK.title, SAMPLE_DECK.subtitle, edits).slides[index]
+
+    reworded = edit(slide_to_text(slide).replace("Shared", "Pooled"))
+    assert reworded.cards[0].heading == "Pooled"
+    assert [c.icon for c in reworded.cards] == [c.icon for c in slide.cards]
+    longer = edit(slide_to_text(slide) + "\nWalkable — Short distances to everything.")
+    assert len(longer.cards) == 4 and all(c.icon is None for c in longer.cards)

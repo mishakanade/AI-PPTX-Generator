@@ -75,12 +75,14 @@ def test_custom_colours_are_used_and_made_readable():
     assert tuple(background) == (240, 240, 240)
 
 
-def test_photos_have_alternative_text():
+def test_photos_have_alternative_text_and_icons_are_decorative():
     data = build_pptx(SAMPLE_DECK, "minimal", "Corporate Blue", {SAMPLE_IMAGE: sample_photo()})
-    descriptions = [shape._element.nvPicPr.cNvPr.get("descr")
-                    for slide in Presentation(BytesIO(data)).slides for shape in slide.shapes
-                    if shape.shape_type == 13]
-    assert descriptions and all(d == SAMPLE_IMAGE for d in descriptions)
+    pictures = [shape for slide in Presentation(BytesIO(data)).slides for shape in slide.shapes
+                if shape.shape_type == 13]
+    photos = [p for p in pictures if p._element.nvPicPr.cNvPr.get("descr")]
+    icons = [p for p in pictures if not p._element.nvPicPr.cNvPr.get("descr")]
+    assert photos and all(p._element.nvPicPr.cNvPr.get("descr") == SAMPLE_IMAGE for p in photos)
+    assert icons and all("{C183D7F6-B498-43B3-948B-1728B52AA6E4}" in p._element.xml for p in icons)
 
 
 def test_transitions_are_written_into_every_slide():

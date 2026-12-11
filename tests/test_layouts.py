@@ -13,6 +13,7 @@ import pytest
 from generator.design.sample_deck import SAMPLE_DECK, SAMPLE_DECK_RU, SAMPLE_IMAGE
 from generator.design.styles import STYLES
 from generator.render.builder import build_slides
+from generator.render.icons import is_icon_key
 from generator.render.primitives import SLIDE_H, SLIDE_W, ChartShape, Picture, Text
 from generator.render.textfit import text_height
 from tests.stress_deck import IMG, STRESS_DECK
@@ -129,7 +130,7 @@ def test_missing_photo_does_not_leave_a_hole():
     """A slide whose photo was not downloaded must not contain a Picture."""
     for style in STYLES:
         for spec in build_slides(STRESS_DECK, style, "Corporate Blue", []):
-            assert not any(isinstance(item, Picture) for item in spec.items)
+            assert not any(isinstance(item, Picture) and not is_icon_key(item.key) for item in spec.items)
 
 
 def test_the_logo_is_placed_on_most_slides_and_never_on_photos():

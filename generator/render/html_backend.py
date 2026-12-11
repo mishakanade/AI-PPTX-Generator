@@ -9,6 +9,7 @@ import html
 import math
 
 from generator.design.colors import to_hex
+from generator.render.icons import icon_data_url, is_icon_key
 from generator.render.primitives import SLIDE_H, SLIDE_W, Box, ChartShape, Gradient, Picture, Text
 from generator.render.textfit import BULLET_INDENT_EM, line_height
 
@@ -95,7 +96,7 @@ def _text_html(block):
 
 
 def _picture_html(item, image_urls):
-    url = image_urls.get(item.key)
+    url = image_urls.get(item.key) or (icon_data_url(item.key) if is_icon_key(item.key) else None)
     if not url:
         return ""
     style = _rect(item) + f"background:url('{url}') center/cover no-repeat;"

@@ -64,9 +64,9 @@ SAMPLE_DECK = Deck(
             "Street space is limited and cannot be expanded",
         ]),
         Slide(type="stats", title="Mobility in numbers", stats=[
-            Stat(value="68%", label="of people will live in cities by 2050"),
-            Stat(value="54 h", label="lost in traffic per driver each year"),
-            Stat(value="1/4", label="of urban emissions come from transport"),
+            Stat(value="68%", label="of people will live in cities by 2050", icon="users"),
+            Stat(value="54 h", label="lost in traffic per driver each year", icon="clock"),
+            Stat(value="1/4", label="of urban emissions come from transport", icon="factory"),
         ]),
         Slide(type="chart", title="How a typical city travels",
               subtitle="Cars carry fewer than a third of all trips, yet take most of the street.",
@@ -74,9 +74,9 @@ SAMPLE_DECK = Deck(
                           series=[ChartSeries(name="Share of trips", values=[31, 28, 30, 11])])),
         Slide(type="statement", title="Key idea", subtitle="Move people, not cars."),
         Slide(type="cards", title="Three pillars of the new model", cards=[
-            Card(heading="Shared", text="Fewer private cars, more vehicles used by many people during the day."),
-            Card(heading="Electric", text="Quiet, clean transport that removes exhaust from city streets."),
-            Card(heading="Connected", text="One app to plan, book and pay for the whole journey."),
+            Card(heading="Shared", text="Fewer private cars, more vehicles used by many people during the day.", icon="users-round"),
+            Card(heading="Electric", text="Quiet, clean transport that removes exhaust from city streets.", icon="zap"),
+            Card(heading="Connected", text="One app to plan, book and pay for the whole journey.", icon="smartphone"),
         ]),
         Slide(type="two_columns", title="Private car versus shared mobility", columns=[
             Column(heading="Private car", bullets=[
@@ -129,9 +129,9 @@ SAMPLE_DECK_RU = Deck(
             "Места на улицах мало, и его не расширить",
         ]),
         Slide(type="stats", title="Мобильность в цифрах", stats=[
-            Stat(value="68%", label="людей будут жить в городах к 2050 году"),
-            Stat(value="54 ч", label="в год теряет в пробках каждый водитель"),
-            Stat(value="1/4", label="городских выбросов приходится на транспорт"),
+            Stat(value="68%", label="людей будут жить в городах к 2050 году", icon="users"),
+            Stat(value="54 ч", label="в год теряет в пробках каждый водитель", icon="clock"),
+            Stat(value="1/4", label="городских выбросов приходится на транспорт", icon="factory"),
         ]),
         Slide(type="chart", title="Как передвигается типичный город",
               subtitle="На машины приходится меньше трети поездок, но они занимают большую часть улицы.",
@@ -139,9 +139,9 @@ SAMPLE_DECK_RU = Deck(
                           series=[ChartSeries(name="Доля поездок", values=[31, 28, 30, 11])])),
         Slide(type="statement", title="Главная мысль", subtitle="Перевозить людей, а не машины."),
         Slide(type="cards", title="Три опоры новой модели", cards=[
-            Card(heading="Совместно", text="Меньше личных машин, больше транспорта, которым за день пользуются многие."),
-            Card(heading="Электрически", text="Тихий и чистый транспорт, который убирает выхлоп с городских улиц."),
-            Card(heading="Связно", text="Одно приложение, чтобы спланировать, забронировать и оплатить весь путь."),
+            Card(heading="Совместно", text="Меньше личных машин, больше транспорта, которым за день пользуются многие.", icon="users-round"),
+            Card(heading="Электрически", text="Тихий и чистый транспорт, который убирает выхлоп с городских улиц.", icon="zap"),
+            Card(heading="Связно", text="Одно приложение, чтобы спланировать, забронировать и оплатить весь путь.", icon="smartphone"),
         ]),
         Slide(type="two_columns", title="Личный автомобиль и совместная мобильность", columns=[
             Column(heading="Личный автомобиль", bullets=[

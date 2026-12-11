@@ -80,6 +80,15 @@ def _columns(text):
     return columns
 
 
+def _icons(items):
+    """The icon of the item at each position: an edited card keeps the icon of the card it replaces.
+
+    The icons are not shown in the text form, so they are carried over by position; a line added
+    at the end gets none, and the normal repair then drops the icons of the whole slide."""
+    icons = [item.icon for item in items or []]
+    return lambda i: icons[i] if i < len(icons) else None
+
+
 def apply_text(slide, title, text, author=None):
     """A copy of the slide with the edited title and text. The type, photo and notes are kept."""
     fields = {"type": slide.type, "title": title, "image_keyword": slide.image_keyword, "notes": slide.notes}
@@ -87,9 +96,12 @@ def apply_text(slide, title, text, author=None):
     if kind in ("bullets", "closing", "agenda"):
         fields["bullets"] = lines
     elif kind == "cards":
-        fields["cards"] = [Card(heading=h, text=t) for h, t in map(_pair, lines)]
+        icons = _icons(slide.cards)
+        fields["cards"] = [Card(heading=h, text=t, icon=icons(i)) for i, (h, t) in enumerate(map(_pair, lines))]
     elif kind == "stats":
-        fields["stats"] = [Stat(value=v, label=label) for v, label in map(_pair, lines)]
+        icons = _icons(slide.stats)
+        fields["stats"] = [Stat(value=v, label=label, icon=icons(i))
+                           for i, (v, label) in enumerate(map(_pair, lines))]
     elif kind == "timeline":
         fields["steps"] = [Step(label=label, text=t) for label, t in map(_pair, lines)]
     elif kind == "two_columns":

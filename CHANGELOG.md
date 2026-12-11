@@ -2,6 +2,16 @@
 
 What changed in each version, in plain words. Newest first.
 
+## Unreleased
+
+- Icons on cards and key figures, chosen by the AI from 144 line icons (Lucide, ISC license)
+  and drawn in the theme's colours; left out where the text would not fit with them.
+- Undo for the last ten changes to the content.
+- The result's tabs remember the open one: choosing a style no longer jumps back to "Slides".
+- An animated demo at the top of the README.
+- Pictures without a description (icons, the logo) no longer carry the file name "image.png"
+  as their description for screen readers.
+
 ## 0.2.0 - 2026-12-11
 
 The first release. Everything below is new compared with the original prototype, which
